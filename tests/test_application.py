@@ -422,6 +422,71 @@ async def test_response_redirect():
     assert (b"location", b"/success") in messages[0]["headers"]
 
 
+@pytest.mark.asyncio
+async def test_automatic_view_supports_jinja_layout(tmp_path: Path):
+    views = tmp_path / "app" / "view"
+    (views / "layouts").mkdir(parents=True)
+    (views / "components").mkdir(parents=True)
+
+    (views / "layouts" / "app.html").write_text(
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>{% block title %}Default{% endblock %}</title>
+        </head>
+        <body>
+            {% include "components/navigation.html" %}
+            <main>{% block content %}{% endblock %}</main>
+        </body>
+        </html>
+        """,
+        encoding="utf-8",
+    )
+
+    (views / "components" / "navigation.html").write_text(
+        "<nav>Izanagi Navigation</nav>",
+        encoding="utf-8",
+    )
+
+    (views / "index.html").write_text(
+        """
+        {% extends "layouts/app.html" %}
+        {% block title %}Home | Izanagi{% endblock %}
+        {% block content %}<h1>Welcome</h1>{% endblock %}
+        """,
+        encoding="utf-8",
+    )
+
+    app = Application(project_root=tmp_path)
+    messages = await make_request(app, "/")
+
+    html = response_body(messages).decode()
+
+    assert messages[0]["status"] == 200
+    assert "<title>Home | Izanagi</title>" in html
+    assert "<nav>Izanagi Navigation</nav>" in html
+    assert "<h1>Welcome</h1>" in html
+
+
+@pytest.mark.asyncio
+async def test_automatic_view_keeps_non_html_files_static(tmp_path: Path):
+    views = tmp_path / "app" / "view"
+    views.mkdir(parents=True)
+
+    (views / "robots.txt").write_text(
+        "User-agent: *\nAllow: /",
+        encoding="utf-8",
+    )
+
+    app = Application(project_root=tmp_path)
+    messages = await make_request(app, "/robots.txt")
+
+    assert messages[0]["status"] == 200
+    assert response_body(messages) == b"User-agent: *\nAllow: /"
+    assert (b"content-type", b"text/plain") in messages[0]["headers"]
+
+
 def test_response_redirect_rejects_external_url():
     with pytest.raises(ValueError, match="local absolute path"):
         Response.redirect("https://example.com")

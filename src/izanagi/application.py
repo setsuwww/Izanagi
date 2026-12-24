@@ -96,12 +96,20 @@ class Application:
         template: str,
         context: dict[str, Any] | None = None,
         status_code: int = 200,
+        **data: Any,
     ) -> Response:
         return self.templates.render(
             template,
             context=context,
             status_code=status_code,
+            **data,
         )
+
+    def template_global(self, name: str, value: Any) -> None:
+        self.templates.add_global(name, value)
+
+    def template_filter(self, name: str, function: Callable) -> None:
+        self.templates.add_filter(name, function)
 
     def middleware(self, handler: Middleware) -> Middleware:
         if not callable(handler):
@@ -234,6 +242,9 @@ class Application:
             return None
 
         content_type, _ = mimetypes.guess_type(candidate.name)
+
+        if candidate.suffix.lower() in {".html", ".htm", ".xml"}:
+            return self.templates.render(relative_path.as_posix())
 
         return Response(
             body=candidate.read_bytes(),

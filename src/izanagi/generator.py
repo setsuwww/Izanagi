@@ -5,6 +5,8 @@ PROJECT_DIRECTORIES = [
     "app/controller",
     "app/route",
     "app/view",
+    "app/view/layouts",
+    "app/view/components",
     "config",
     "database/migrations",
     "database/seeders",
@@ -77,30 +79,48 @@ class UserSeeder(Seeder):
             ),
         )
 ''',
-    "app/view/index.html": """<!DOCTYPE html>
+    "app/view/layouts/app.html": """<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Izanagi Application</title>
+    <title>{% block title %}Izanagi Application{% endblock %}</title>
+    {% block head %}{% endblock %}
 </head>
 <body>
-    <h1>Welcome to Izanagi!</h1>
-    <p>Your application is ready.</p>
+    {% include "components/navigation.html" %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block scripts %}{% endblock %}
 </body>
 </html>
 """,
-    "app/view/user.html": """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Users</title>
-</head>
-<body>
+    "app/view/components/navigation.html": """<header>
+    <nav>
+        <a href="/">Home</a>
+        <a href="/user">Users</a>
+    </nav>
+</header>
+""",
+    "app/view/index.html": """{% extends "layouts/app.html" %}
+
+{% block title %}Home | Izanagi{% endblock %}
+
+{% block content %}
+    <h1>Welcome to Izanagi!</h1>
+    <p>Your application is ready.</p>
+{% endblock %}
+""",
+    "app/view/user.html": """{% extends "layouts/app.html" %}
+
+{% block title %}Users | Izanagi{% endblock %}
+
+{% block content %}
     <h1>User Page</h1>
-</body>
-</html>
+{% endblock %}
 """,
     "config/settings.py": """from pathlib import Path
 

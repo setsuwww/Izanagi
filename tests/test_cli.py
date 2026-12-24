@@ -29,6 +29,14 @@ def test_create_project(tmp_path: Path):
     assert (project / "app/view").is_dir()
     assert (project / "app/view/index.html").is_file()
     assert (project / "app/view/user.html").is_file()
+    assert (project / "app/view/layouts/app.html").is_file()
+    assert (project / "app/view/components/navigation.html").is_file()
+
+    index = (project / "app/view/index.html").read_text()
+    user = (project / "app/view/user.html").read_text()
+
+    assert '{% extends "layouts/app.html" %}' in index
+    assert '{% extends "layouts/app.html" %}' in user
 
     assert (project / "config/settings.py").is_file()
     assert (project / "database/connection.py").is_file()

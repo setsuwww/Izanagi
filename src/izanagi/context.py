@@ -30,7 +30,6 @@ def _build_files(name: str, plural: str, class_name: str) -> dict[str, str]:
     table = plural
     controller_class = f"{class_name}Controller"
     model_class = f"{class_name}Model"
-
     migration_class = f"Create{_pascal_case(plural)}Table"
 
     files = {
@@ -188,121 +187,112 @@ class {migration_class}(Migration):
     def down(self) -> None:
         self.drop_table("{table}")
 ''',
-        f"app/view/{plural}/index.html": f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{class_name} Management</title>
-</head>
-<body>
-    <h1>{class_name} Management</h1>
+        f"app/view/{plural}/index.html": f"""{{% extends "layouts/app.html" %}}
 
-    <a href="/{plural}/create">Create {class_name}</a>
+{{% block title %}}{class_name} Management{{% endblock %}}
 
-    <ul>
-        {{% for item in items %}}
-        <li>
-            <a href="/{plural}/{{{{ item.id }}}}">
-                {{{{ item.title }}}}
-            </a>
-            <a href="/{plural}/{{{{ item.id }}}}/edit">Edit</a>
+{{% block content %}}
+<h1>{class_name} Management</h1>
 
-            <form method="post" action="/{plural}/{{{{ item.id }}}}/delete">
-                <button type="submit">Delete</button>
-            </form>
-        </li>
-        {{% else %}}
-        <li>No data available.</li>
-        {{% endfor %}}
-    </ul>
-</body>
-</html>
+<a href="/{plural}/create">Create {class_name}</a>
+
+<ul>
+    {{% for item in items %}}
+    <li>
+        <a href="/{plural}/{{{{ item.id }}}}">
+            {{{{ item.title }}}}
+        </a>
+        <a href="/{plural}/{{{{ item.id }}}}/edit">Edit</a>
+
+        <form method="post" action="/{plural}/{{{{ item.id }}}}/delete">
+            <button type="submit">Delete</button>
+        </form>
+    </li>
+    {{% else %}}
+    <li>No data available.</li>
+    {{% endfor %}}
+</ul>
+{{% endblock %}}
 """,
-        f"app/view/{plural}/create.html": f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Create {class_name}</title>
-</head>
-<body>
-    <h1>Create {class_name}</h1>
+        f"app/view/{plural}/create.html": f"""{{% extends "layouts/app.html" %}}
 
-    {{% if error %}}<p>{{{{ error }}}}</p>{{% endif %}}
+{{% block title %}}Create {class_name}{{% endblock %}}
 
-    <form method="post" action="/{plural}">
-        <label>Title</label>
-        <input type="text" name="title" required>
+{{% block content %}}
+<h1>Create {class_name}</h1>
 
-        <label>Description</label>
-        <textarea name="description"></textarea>
+{{% if error %}}
+<p>{{{{ error }}}}</p>
+{{% endif %}}
 
-        <label>
-            <input type="checkbox" name="is_active" checked>
-            Active
-        </label>
+<form method="post" action="/{plural}">
+    <label>Title</label>
+    <input type="text" name="title" required>
 
-        <button type="submit">Save</button>
-    </form>
+    <label>Description</label>
+    <textarea name="description"></textarea>
 
-    <a href="/{plural}">Back</a>
-</body>
-</html>
+    <label>
+        <input type="checkbox" name="is_active" checked>
+        Active
+    </label>
+
+    <button type="submit">Save</button>
+</form>
+
+<a href="/{plural}">Back</a>
+{{% endblock %}}
 """,
-        f"app/view/{plural}/edit.html": f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Edit {class_name}</title>
-</head>
-<body>
-    <h1>Edit {class_name}</h1>
+        f"app/view/{plural}/edit.html": f"""{{% extends "layouts/app.html" %}}
 
-    {{% if error %}}<p>{{{{ error }}}}</p>{{% endif %}}
+{{% block title %}}Edit {class_name}{{% endblock %}}
 
-    <form method="post" action="/{plural}/{{{{ item.id }}}}/update">
-        <label>Title</label>
+{{% block content %}}
+<h1>Edit {class_name}</h1>
+
+{{% if error %}}
+<p>{{{{ error }}}}</p>
+{{% endif %}}
+
+<form method="post" action="/{plural}/{{{{ item.id }}}}/update">
+    <label>Title</label>
+    <input
+        type="text"
+        name="title"
+        value="{{{{ item.title }}}}"
+        required
+    >
+
+    <label>Description</label>
+    <textarea name="description">{{{{ item.description }}}}</textarea>
+
+    <label>
         <input
-            type="text"
-            name="title"
-            value="{{{{ item.title }}}}"
-            required
+            type="checkbox"
+            name="is_active"
+            {{% if item.is_active %}}checked{{% endif %}}
         >
+        Active
+    </label>
 
-        <label>Description</label>
-        <textarea name="description">{{{{ item.description }}}}</textarea>
+    <button type="submit">Update</button>
+</form>
 
-        <label>
-            <input
-                type="checkbox"
-                name="is_active"
-                {{% if item.is_active %}}checked{{% endif %}}
-            >
-            Active
-        </label>
-
-        <button type="submit">Update</button>
-    </form>
-
-    <a href="/{plural}">Back</a>
-</body>
-</html>
+<a href="/{plural}">Back</a>
+{{% endblock %}}
 """,
-        f"app/view/{plural}/show.html": f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>{{{{ item.title }}}}</title>
-</head>
-<body>
-    <h1>{{{{ item.title }}}}</h1>
-    <p>{{{{ item.description }}}}</p>
-    <p>Status: {{{{ "Active" if item.is_active else "Inactive" }}}}</p>
+        f"app/view/{plural}/show.html": f"""{{% extends "layouts/app.html" %}}
 
-    <a href="/{plural}/{{{{ item.id }}}}/edit">Edit</a>
-    <a href="/{plural}">Back</a>
-</body>
-</html>
+{{% block title %}}{{{{ item.title }}}}{{% endblock %}}
+
+{{% block content %}}
+<h1>{{{{ item.title }}}}</h1>
+<p>{{{{ item.description }}}}</p>
+<p>Status: {{{{ "Active" if item.is_active else "Inactive" }}}}</p>
+
+<a href="/{plural}/{{{{ item.id }}}}/edit">Edit</a>
+<a href="/{plural}">Back</a>
+{{% endblock %}}
 """,
     }
 

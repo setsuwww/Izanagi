@@ -76,8 +76,15 @@ async def test_dynamic_route_parameters():
 async def test_view_routing(tmp_path: Path):
     views = tmp_path / "app" / "view"
     views.mkdir(parents=True)
-    (views / "index.html").write_text("<h1>Home</h1>")
-    (views / "user.html").write_text("<h1>User</h1>")
+
+    (views / "index.html").write_text(
+        "<h1>Home</h1>",
+        encoding="utf-8",
+    )
+    (views / "user.html").write_text(
+        "<h1>User</h1>",
+        encoding="utf-8",
+    )
 
     app = Application(project_root=tmp_path)
 
@@ -92,7 +99,11 @@ async def test_view_routing(tmp_path: Path):
 async def test_nested_view_routing(tmp_path: Path):
     views = tmp_path / "app" / "view" / "users"
     views.mkdir(parents=True)
-    (views / "profile.html").write_text("<h1>Profile</h1>")
+
+    (views / "profile.html").write_text(
+        "<h1>Profile</h1>",
+        encoding="utf-8",
+    )
 
     app = Application(project_root=tmp_path)
     messages = await make_request(app, "/users/profile")
@@ -104,7 +115,11 @@ async def test_nested_view_routing(tmp_path: Path):
 async def test_custom_route_has_priority_over_view(tmp_path: Path):
     views = tmp_path / "app" / "view"
     views.mkdir(parents=True)
-    (views / "index.html").write_text("<h1>View</h1>")
+
+    (views / "index.html").write_text(
+        "<h1>View</h1>",
+        encoding="utf-8",
+    )
 
     app = Application(project_root=tmp_path)
 
@@ -394,7 +409,10 @@ async def test_request_form():
         method="POST",
         body=b"name=Izanagi&description=Python+Framework",
         headers=[
-            (b"content-type", b"application/x-www-form-urlencoded"),
+            (
+                b"content-type",
+                b"application/x-www-form-urlencoded",
+            ),
         ],
     )
 
@@ -485,6 +503,89 @@ async def test_automatic_view_keeps_non_html_files_static(tmp_path: Path):
     assert messages[0]["status"] == 200
     assert response_body(messages) == b"User-agent: *\nAllow: /"
     assert (b"content-type", b"text/plain") in messages[0]["headers"]
+
+
+@pytest.mark.asyncio
+async def test_vite_build_assets_are_served(tmp_path: Path):
+    build = tmp_path / "public" / "build" / "assets"
+    build.mkdir(parents=True)
+
+    asset = build / "app-123.js"
+    asset.write_text(
+        'console.log("Izanagi");',
+        encoding="utf-8",
+    )
+
+    app = Application(project_root=tmp_path)
+
+    messages = await make_request(
+        app,
+        "/build/assets/app-123.js",
+    )
+
+    assert messages[0]["status"] == 200
+    assert response_body(messages) == b'console.log("Izanagi");'
+
+    headers = dict(messages[0]["headers"])
+
+    assert headers[b"cache-control"] == b"public, max-age=31536000, immutable"
+
+
+@pytest.mark.asyncio
+async def test_vite_build_asset_path_traversal_is_blocked(tmp_path: Path):
+    outside = tmp_path / "secret.js"
+    outside.write_text("secret", encoding="utf-8")
+
+    app = Application(project_root=tmp_path)
+
+    messages = await make_request(
+        app,
+        "/build/../../secret.js",
+    )
+
+    assert messages[0]["status"] == 404
+
+
+def test_layout_and_component_directories_are_not_automatic_views(
+    tmp_path: Path,
+):
+    views = tmp_path / "app" / "view"
+
+    (views / "layouts").mkdir(parents=True)
+    (views / "components").mkdir(parents=True)
+
+    (views / "layouts" / "app.html").write_text(
+        "<h1>Private Layout</h1>",
+        encoding="utf-8",
+    )
+
+    (views / "components" / "card.html").write_text(
+        "<h1>Private Component</h1>",
+        encoding="utf-8",
+    )
+
+    app = Application(project_root=tmp_path)
+
+    assert app._resolve_view("/layouts/app") is None
+    assert app._resolve_view("/components/card") is None
+
+    assert "Private Layout" in app.render("layouts/app.html").body.decode()
+    assert "Private Component" in app.render("components/card.html").body.decode()
+
+
+def test_vite_helper_is_available_in_templates(tmp_path: Path):
+    views = tmp_path / "app" / "view"
+    views.mkdir(parents=True)
+
+    (views / "hello.html").write_text(
+        "{{ vite() }}",
+        encoding="utf-8",
+    )
+
+    app = Application(project_root=tmp_path)
+    response = app.render("hello.html")
+
+    assert response.body == b""
 
 
 def test_response_redirect_rejects_external_url():

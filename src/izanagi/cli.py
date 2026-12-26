@@ -32,6 +32,11 @@ def create_parser() -> argparse.ArgumentParser:
         help="Create a new Izanagi project.",
     )
     init_parser.add_argument("name", help="Name of the project.")
+    init_parser.add_argument(
+        "--frontend",
+        action="store_true",
+        help="Include Vite and Tailwind CSS frontend setup.",
+    )
 
     dev_parser = commands.add_parser(
         "dev",
@@ -46,7 +51,10 @@ def create_parser() -> argparse.ArgumentParser:
         help="Enable or disable automatic reload.",
     )
 
-    commands.add_parser("migrate", help="Run pending database migrations.")
+    commands.add_parser(
+        "migrate",
+        help="Run pending database migrations.",
+    )
     commands.add_parser(
         "migrate:fresh",
         help="Drop all application tables and rerun migrations.",
@@ -176,11 +184,12 @@ def run_migrations(project_root: Path, command: str) -> None:
             raise ValueError(f"Unsupported migration command: {command}")
 
         if not results:
-            print(
+            message = (
                 "Nothing to migrate."
                 if command in {"migrate", "migrate:fresh"}
                 else "Nothing to rollback."
             )
+            print(message)
         else:
             for migration in results:
                 print(f"{label}: {migration}")
@@ -299,13 +308,27 @@ def main() -> None:
             project_path = create_project(
                 name=args.name,
                 destination=project_root,
+                frontend=args.frontend,
             )
-        except FileExistsError as error:
+        except (FileExistsError, OSError, ValueError) as error:
             print(f"Error: {error}", file=sys.stderr)
             raise SystemExit(1) from error
 
         print(f"Izanagi project created at: {project_path}")
         print(f"Next, run: cd {args.name}")
+
+        if args.frontend:
+            print("\nFrontend setup included: Vite + Tailwind CSS")
+            print("Install frontend dependencies:")
+            print("  npm install")
+            print("\nStart the Vite development server:")
+            print("  npm run dev")
+            print("\nIn another terminal, start Izanagi:")
+            print("  izanagi dev")
+        else:
+            print("\nStart the application:")
+            print("  izanagi dev")
+
         return
 
     if args.command == "dev":
@@ -343,7 +366,10 @@ def main() -> None:
 
     if args.command == "db:seed":
         try:
-            run_seeders(project_root, seeder_class=args.seeder_class)
+            run_seeders(
+                project_root,
+                seeder_class=args.seeder_class,
+            )
         except Exception as error:
             print(f"Seeder error: {error}", file=sys.stderr)
             raise SystemExit(1) from error

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from izanagi.core.assets import ViteAssets
 from izanagi.core.config import Config
 from izanagi.core.request import Request
 from izanagi.core.response import Response
@@ -29,6 +30,11 @@ class Application:
             debug=debug,
         )
         self.templates = TemplateRenderer(self.config.view_directory)
+        self.assets = ViteAssets(
+            project_root=self.config.project_root,
+            debug=self.config.debug,
+        )
+        self.templates.add_global("vite", self.assets.render)
         self.router = Router()
         self.middlewares: list[Middleware] = []
         self.middleware_groups: dict[str, list[Middleware]] = {}
@@ -110,6 +116,30 @@ class Application:
 
     def template_filter(self, name: str, function: Callable) -> None:
         self.templates.add_filter(name, function)
+
+    def _resolve_build_asset(self, path: str) -> Response | None:
+        if not path.startswith("/build/"):
+            return None
+
+        relative_path = Path(path.removeprefix("/build/"))
+        build_root = (self.config.project_root / "public" / "build").resolve()
+        candidate = (build_root / relative_path).resolve()
+
+        if not candidate.is_relative_to(build_root):
+            return Response.not_found()
+
+        if not candidate.is_file():
+            return Response.not_found()
+
+        content_type, _ = mimetypes.guess_type(candidate.name)
+
+        return Response(
+            body=candidate.read_bytes(),
+            headers={
+                "content-type": content_type or "application/octet-stream",
+                "cache-control": "public, max-age=31536000, immutable",
+            },
+        )
 
     def middleware(self, handler: Middleware) -> Middleware:
         if not callable(handler):
@@ -220,10 +250,21 @@ class Application:
     def _resolve_view(self, path: str) -> Response | None:
         view_root = self.config.view_directory.resolve()
 
+        build_asset = self._resolve_build_asset(path)
+
+        if build_asset is not None:
+            return build_asset
+
         if path == "/":
             relative_path = Path("index.html")
         else:
             relative_path = Path(path.lstrip("/"))
+
+            if relative_path.parts and relative_path.parts[0] in {
+                "layouts",
+                "components",
+            }:
+                return None
 
             if relative_path.suffix == "":
                 nested_index = view_root / relative_path / "index.html"

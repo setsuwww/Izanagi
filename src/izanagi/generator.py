@@ -12,6 +12,61 @@ PROJECT_DIRECTORIES = [
     "database/seeders",
 ]
 
+FRONTEND_DIRECTORIES = [
+    "resources/css",
+    "resources/js",
+    "public/build",
+]
+
+FRONTEND_FILES = {
+    "package.json": """{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "latest",
+    "tailwindcss": "latest",
+    "vite": "latest"
+  }
+}
+""",
+    "vite.config.js": """import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+
+export default defineConfig({
+    plugins: [tailwindcss()],
+
+    base: "/build/",
+
+    build: {
+        outDir: "public/build",
+        emptyOutDir: true,
+        manifest: "manifest.json",
+
+        rollupOptions: {
+            input: "resources/js/app.js",
+        },
+    },
+
+    server: {
+        host: "127.0.0.1",
+        port: 5173,
+        strictPort: true,
+    },
+});
+""",
+    "resources/css/app.css": """@import "tailwindcss";
+""",
+    "resources/js/app.js": """import "../css/app.css";
+
+console.log("Izanagi frontend ready.");
+""",
+}
+
+
 PROJECT_FILES = {
     "app/model/__init__.py": "",
     "app/controller/__init__.py": "",
@@ -84,7 +139,11 @@ class UserSeeder(Seeder):
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>{% block title %}Izanagi Application{% endblock %}</title>
+
+    {{ vite() }}
+
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -97,6 +156,7 @@ class UserSeeder(Seeder):
     {% block scripts %}{% endblock %}
 </body>
 </html>
+
 """,
     "app/view/components/navigation.html": """<header>
     <nav>
@@ -229,7 +289,11 @@ izanagi db:seed
 }
 
 
-def create_project(name: str, destination: Path) -> Path:
+def create_project(
+    name: str,
+    destination: Path,
+    frontend: bool = False,
+) -> Path:
     project_path = destination / name
 
     if project_path.exists() and any(project_path.iterdir()):
@@ -237,12 +301,25 @@ def create_project(name: str, destination: Path) -> Path:
 
     project_path.mkdir(parents=True, exist_ok=True)
 
-    for directory in PROJECT_DIRECTORIES:
+    directories = list(PROJECT_DIRECTORIES)
+    files = dict(PROJECT_FILES)
+
+    if frontend:
+        directories.extend(FRONTEND_DIRECTORIES)
+        files.update(FRONTEND_FILES)
+
+    for directory in directories:
         (project_path / directory).mkdir(parents=True, exist_ok=True)
 
-    for filename, content in PROJECT_FILES.items():
+    for filename, content in files.items():
         file_path = project_path / filename
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding="utf-8")
+
+    gitignore = project_path / ".gitignore"
+
+    if frontend:
+        with gitignore.open("a", encoding="utf-8") as file:
+            file.write("\nnode_modules/\n")
 
     return project_path
